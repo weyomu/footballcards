@@ -5829,7 +5829,6 @@ export const PLAYERS=[
 ["古斯達禾·盧比斯","Gustavo Adrián López",1973,4,0,"AR",0,30,0,7],
 ["Hamza Abdelkarim","Hamza Abdelkarim",2008,1,0,"EG",4,30,0,6],
 ["哈姆扎·门迪尔","Hamza Mendyl",1997,10,0,"CI",2,30,0,10],
-["郝海东","Hao Haidong",1970,8,0,"CN",4,30,0,3],
 ["阿費路","Harrison Afful",1986,6,0,"GH",2,30,0,10],
 ["哈辛·耶巴達","Hassan Yebda",1984,5,0,"FR",3,30,0,5],
 ["赫伊屈爾·海拉爾·哈克松","Haukur Heiðar Hauksson",1991,9,0,"IS",2,30,0,5],
