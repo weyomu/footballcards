@@ -19,12 +19,8 @@ const HIGH_LEVEL_CURVES=[.10,.01,.001].map((target,i)=>{
   const rate=Math.log1p(-(LEVEL_NEXT_SHARES[tier]-start)/gap);
   return {start,gap,rate};
 });
-function levelWeights(lv){
-  const weights=originalLevelWeights(lv),extra=lv-LEVEL_REFERENCE;
-  if(extra<=0)return weights;
-  const rare=weightShares(weights)[1];
-  const high=HIGH_LEVEL_CURVES.map(({start,gap,rate})=>start-gap*Math.expm1(rate*extra));
-  return [1-rare-high.reduce((sum,p)=>sum+p,0),rare,...high];
+function levelWeights(){
+  return LEVEL_FULL.slice();
 }
 
 return levelWeights;

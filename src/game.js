@@ -5,6 +5,8 @@ import { createGameAudio } from './game/audio.js';
 import { createLevelWeights, LEVEL_CELLS, LEVEL_CHARGE, LEVEL_REFERENCE } from './game/level-rules.js';
 import { CHIANG_ID, BUFFETT_ID } from './game/constants.js';
 import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATION_NAMES, HISTORICAL_OCCUPATION_CODES_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_TALENT_FIXES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS } from './data/history.js';
+import { PLAYERS as FOOTBALL_ROWS } from './data/players.js';
+let footballIds=[],footballById=new Map(),footballTiers=[[],[],[],[],[]],footballGroupTiers=[],footballCountryTiers=new Map();
 import { NL_TOK, NL_HAN, NL_LOCAL, NL_EARLY, S2T, S2T_PHRASES, S2T_NAME } from './data/names.js';
 import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS, REGIONAL_RESERVES } from './data/generation.js';
 import { createLanguageLoader } from './i18n/loader.js';
@@ -131,6 +133,7 @@ function idForTicket(ticket){
   return HISTORICAL_ROWS[Math.floor((ticket-TOTAL)/HISTORICAL_BONUS)][0];
 }
 function drawId(){
+  if(footballIds.length)return footballIds[Math.floor(Math.random()*footballIds.length)];
   const sample = new Uint32Array(2);
   const space = 2 ** 53;
   const limit = space - space % DRAW_WEIGHT;
@@ -215,7 +218,7 @@ const giftResolved=new Map();
 function giftCandidates(){
   if(!giftCandidates.list){
     ATTRIBUTES.forEach((a,i)=>{a._g=i;});ABILITIES.forEach((a,i)=>{a._g=100+i;});
-    giftCandidates.list={attrs:[0,1,2,4,5].map(i=>ATTRIBUTES[i]),talents:ABILITIES.filter(a=>!a.minAge)};
+    giftCandidates.list={attrs:[0,1,2,4,5].map(i=>ATTRIBUTES[i]),talents:ABILITIES.filter(a=>!a.minAge&&!a.football)};
   }
   return giftCandidates.list;
 }
@@ -398,8 +401,84 @@ const EXTRA_TRAITS=`握力:手部抓握与持续发力特别强
 抗压力:压力之下依然能正常发挥
 细心:很少遗漏细节
 条理性:做事有先后、有章法`.split('\n').map((line,i)=>{const [name,description]=line.split(':');return {seed:1000+i,name,description:description+'。'};});
+const FOOTBALL_SIGNATURE=`巨星:比赛会围着这个人转
+统治力:能把整场的节奏按在自己手里
+关键战:越是决胜的比赛越能拿出来
+门神:球门线前几乎没有死角
+零封:一整场都能把球挡在门外
+反应极限:射门已经出手，仍能先碰到球
+铁壁:对面很难从这一侧过去
+一对一:面对单兵突破很少被过掉
+后防领袖:整条防线听这个人指挥
+指挥官:队友的跑位都跟着这个人的传球
+视野:能看见别人看不见的传球线路
+节拍器:用连续的传球把比赛速度定下来
+终结者:机会落到脚下，球就进了
+世界波:远距离射门也能直接改写比分
+禁区直觉:知道球会在哪一秒弹到自己面前
+关键球:僵局里能踢出决定胜负的一脚
+大赛型:重要比赛里反而更稳
+领袖:队里的人愿意跟着这个人往前冲
+逆转:落后时还能把场面拉回来
+神扑:把已经算进的球扑出去
+出击:能离开门线切断直塞
+点球克星:猜得中点球的方向
+拦截:能在传球到达前先碰到球
+防空:高球基本都是这个人的
+卡位:身体总能先站到射门路线上
+直塞:一脚就能把前锋送进空当
+组织核心:进攻大多从这里发起
+定位球:任意球和角球都有威胁
+爆射:几乎不调整就能大力射门
+单刀:面对门将时选择很冷静
+头球:争顶和头球攻门都有威胁
+传中:能把边路的球送到门前
+护球:被人贴身时还能把球留住
+跑位:能出现在防线留下的空当里
+拼抢:丢球后会第一时间把球追回来
+阅读比赛:能提前看懂下一脚球的去向
+团队配合:知道什么时候该把球交出去
+高空球:能稳稳接住吊向禁区的球
+指挥防线:会告诉后卫该由谁去补位
+扑点:站位总能先封住射门角度
+手抛:手抛出去的球能直接找到队友
+补位:队友被过掉时能及时填上那个空当
+解围:禁区里的险球能先处理出去
+抢断:贴上去时能把球从脚下断下来
+回追:被过掉之后还能再追上
+出球:后场拿球后第一脚传得很稳
+短传:小范围传递几乎不失误
+长传:能把球从后场直接送到前场
+控球:连续触球时球还在自己脚下
+变向:一个转身就能甩开贴身的人
+转移:能把球从一侧迅速换到另一侧
+临门一脚:起脚时能找到门将的死角
+背身:背对球门时还能把球停住再转身
+抢点:知道球会落到自己哪一脚
+假动作:一个晃肩就能让防守人失去重心
+门前嗅觉:总能出现在最适合射门的位置
+传奇:这个名字本身就会让对手紧张
+冠军心:奖杯就在眼前时不会手软
+扑点大师:角度再刁也能先封住近角
+禁区指挥官:整片禁区都听这个人的安排
+清道夫:能在防线身后把直塞先解掉
+封堵:射门路线上总能先伸出一条腿
+最后一传:能送出让前锋直接面对门将的球
+中场大师:中场的每一脚都像在安排比赛
+帽子戏法:一场比赛里能连续把球打进
+反越位:总能卡在越位线的前一步起跑
+绝杀:终场前还能踢出决定比分的一球
+队长:队里遇到乱局时会看这个人
+近角扑救:贴着门柱的射门也能托出底线
+手抛发动:手抛球一出手就是一次进攻
+边路锁死:沿边线突破的人很难过去
+上抢:第一时间的抢断又狠又准
+控场:球在脚下时比赛节奏由这个人决定
+二过一:和队友一敲一做就能过掉防守
+内切:从边路切进禁区就能起脚
+无球跑动:不拿球时也能把防线扯开`.split('\n').map((line,i)=>{const [name,description]=line.split(':');return {seed:2000+i,name,description:description+'。',football:true};});
 const ABILITIES = TRAITS.map(([name,description,examples],seed)=>({seed,name,description,examples}))
-  .concat(SKILLS,EXTRA_TRAITS)
+  .concat(SKILLS,EXTRA_TRAITS,FOOTBALL_SIGNATURE)
   .map(ability=>{
     const rng=randomFor(7001+ability.seed*857,0xbb67ae85);
     let multiplier=2*Math.floor(rng()*(TOTAL/2))+1;
@@ -473,7 +552,7 @@ function curatedTalents(talents) {
 }
 const ABILITY_ERAS=[...new Set(ABILITIES.flatMap(({since,until})=>[since,until]).filter(Number.isFinite))].sort((a,b)=>a-b);
 const ABILITY_POOLS=ABILITY_ERAS.map(year=>ABILITIES.flatMap((ability,i)=>
-  !ability.minAge||year>=ability.since&&year<ability.until?[i]:[],
+  !ability.football&&(!ability.minAge||year>=ability.since&&year<ability.until)?[i]:[],
 ));
 function abilityRanks(identity,year){
   const index=BigInt(identity.id-1);
@@ -950,6 +1029,8 @@ function gompertzSurvival(years,mean){
   return Math.exp(-c*(Math.exp(GOMPERTZ_B*years)-Math.exp(15*GOMPERTZ_B)));
 }
 function baseIdentityOf(id){
+  const player=footballById.get(id);
+  if(player)return playerIdentity(player);
   const row=historicalById.get(id);
   if(row)return historicalIdentity(row);
   const rng=randomFor(id,0x243f6a88);
@@ -978,6 +1059,7 @@ function snapshot(identity,age){
     {...person,tier:3,score:CARD_SCORE_THRESHOLDS[4]-1}:person;
 }
 function rawSnapshot(identity,age){
+  if(identity.player)return footballSnapshot(identity,age);
   const {id,birth,month,profile,life}=identity;
   const year=birth+Math.floor((month+age)/12);
   const historical=identity.historical;
@@ -3162,6 +3244,11 @@ const NATIONS={
   ES:['西班牙','ES'],PT:['葡萄牙','PT'],GR:['希腊','GR'],BG:['保加利亚','BG'],AL:['阿尔巴尼亚','AL'],IT:['意大利','IT'],FR:['法国','FR'],
   MX:['墨西哥','MX'],GT:['危地马拉','CAM'],HN:['洪都拉斯','CAM'],SV:['萨尔瓦多','CAM'],NI:['尼加拉瓜','CAM'],CU:['古巴','CU'],HT:['海地','HT'],DO:['多米尼加','DO'],JM:['牙买加','JM'],
   US:['美国','US'],USN:['美国','NAM'],CA:['加拿大','CA'],BR:['巴西','BR'],PE:['秘鲁','PE'],BO:['玻利维亚','BO'],EC:['厄瓜多尔','EC'],CO:['哥伦比亚','CO'],CL:['智利','CL'],
+  AR:['阿根廷','AR'],UY:['乌拉圭','UY'],PY:['巴拉圭','PY'],VE:['委内瑞拉','VE'],CR:['哥斯达黎加','CR'],PA:['巴拿马','PA'],TT:['特立尼达和多巴哥','TT'],
+  SE:['瑞典','SE'],BE:['比利时','BE'],DK:['丹麦','DK'],NO:['挪威','NO'],FI:['芬兰','FI'],IS:['冰岛','IS'],HR:['克罗地亚','HR'],SI:['斯洛文尼亚','SI'],BA:['波黑','BA'],ME:['黑山','ME'],MK:['北马其顿','MK'],
+  SU:['苏联','RU'],YU:['南斯拉夫','YU'],DD:['东德','DE'],ZA:['南非','ZA'],CM:['喀麦隆','CM'],CD:['刚果（金）','CD'],GN:['几内亚','GN'],AO:['安哥拉','AO'],ZM:['赞比亚','ZM'],GA:['加蓬','GA'],MZ:['莫桑比克','MZ'],ZW:['津巴布韦','ZW'],NA:['纳米比亚','NA'],
+  GE:['格鲁吉亚','GE'],UZ:['乌兹别克斯坦','UZ'],EE:['爱沙尼亚','EE'],LV:['拉脱维亚','LV'],LT:['立陶宛','LT'],AZ:['阿塞拜疆','AZ'],AM:['亚美尼亚','AM'],KZ:['哈萨克斯坦','KZ'],
+  AE:['阿联酋','AE'],QA:['卡塔尔','QA'],KW:['科威特','KW'],BH:['巴林','BH'],SG:['新加坡','SG'],LU:['卢森堡','LU'],CY:['塞浦路斯','CY'],HK:['中国','CN'],TW:['中国','CN'],
   IQ:['伊拉克','IQ'],SY:['叙利亚','SY'],LB:['黎巴嫩','LB'],JO:['约旦','JO'],PS:['巴勒斯坦','PS'],IL:['以色列','IL'],SA:['沙特阿拉伯','SA'],YE:['也门','YE'],OM:['阿曼','OM'],
   IR:['伊朗','IR'],AF:['阿富汗','AF'],NG:['尼日利亚','NG'],GH:['加纳','GH'],CI:['科特迪瓦','CI'],BJ:['贝宁','BJ'],ML:['马里','ML'],NE:['尼日尔','NE'],BF:['布基纳法索','BF'],SN:['塞内加尔','SN'],
 };
@@ -3651,7 +3738,202 @@ function validDramaQueue(keys){
 function requiredDrama(state){
   return Math.max(0,...state.targets.map((target,i)=>state.left[i]===1?target:0));
 }
+const FOOTBALL_POS=['足球运动员','门将','后卫','中场','前锋'];
+const FOOTBALL_PROFILE=['eastafrica','west','india','chinaModern','japan','europe','egypt','spanish','southeast','ocean','africa'];
+const FOOTBALL_WISHES=['希望能在下场比赛里进一个球','希望能踢满整场，别再受伤','希望国家队能征召自己','希望这个赛季能拿到冠军','希望教练能让自己首发','希望能把任意球练得更稳','希望膝盖别再疼，能正常训练','希望能去一家更大的俱乐部','希望点球大战时能站出来','希望能在决赛里留下一脚','希望能把这次扑救做成习惯','希望能帮球队把领先保持到终场'];
+const FOOTBALL_TALENTS=[
+  ['足球','身体协调','耐力','预判','爆发力','运动模仿','反应速度','好胜心','平衡感','毅力','传中','护球','跑位','拼抢','阅读比赛','团队配合'],
+  ['反应速度','预判','冷静','弹跳力','手眼协调','专注力','手稳','胆量','爆发力','身体协调','高空球','指挥防线','扑点','手抛','阅读比赛'],
+  ['预判','身体协调','耐力','抗压力','冷静','爆发力','反应速度','平衡感','毅力','合作性','补位','解围','抢断','回追','出球','拼抢'],
+  ['足球','预判','身体协调','节奏感','冷静','耐力','创意联想','领导力','运动模仿','合作性','短传','长传','控球','变向','转移','阅读比赛','团队配合'],
+  ['爆发力','足球','弹跳力','预判','好胜心','反应速度','身体协调','胆量','运动模仿','冷静','传中','跑位','护球','临门一脚','背身','抢点','假动作','门前嗅觉'],
+];
+const FOOTBALL_UR=[
+  ['巨星','统治力','关键战','传奇','冠军心'],
+  ['门神','零封','反应极限','扑点大师','禁区指挥官'],
+  ['铁壁','一对一','后防领袖','清道夫','封堵'],
+  ['指挥官','视野','节拍器','最后一传','中场大师'],
+  ['终结者','世界波','禁区直觉','帽子戏法','反越位'],
+];
+const FOOTBALL_SSR=[
+  ['关键球','大赛型','领袖','逆转','绝杀','队长'],
+  ['神扑','出击','点球克星','拦截','近角扑救','手抛发动'],
+  ['拦截','防空','卡位','大赛型','边路锁死','上抢'],
+  ['直塞','组织核心','定位球','领袖','控场','二过一'],
+  ['爆射','单刀','头球','关键球','内切','无球跑动'],
+];
+function footballTags(player){
+  const rng=randomFor(player.id,0x7a1e47);
+  const tags=[];
+  const pos=FOOTBALL_TALENTS[player.pos]?player.pos:0;
+  const add=(name,tier)=>{
+    const index=ABILITY_INDEX_BY_NAME.get(name);
+    if(index===undefined||tags.some(tag=>tag.i===index))return;
+    const rank=footballTalentRank(tier,player.id+tags.length*7919);
+    tags.push({i:index,rank,tier:tierForRank(rank)});
+  };
+  const take=(pool,n,tier)=>{
+    const order=pool.map(name=>({name,roll:rng()})).sort((a,b)=>a.roll-b.roll);
+    let got=0;
+    for(const {name} of order){
+      if(got>=n)break;
+      const before=tags.length;
+      add(name,tier);
+      if(tags.length>before)got++;
+    }
+  };
+  if(player.tier>=4)take(FOOTBALL_UR[pos],2,4);
+  if(player.tier>=3)take(FOOTBALL_SSR[pos],player.tier>=4?1:2,3);
+  const count=[4,5,7,8,10][player.tier]??4;
+  const order=FOOTBALL_TALENTS[pos].map(name=>({name,roll:rng()})).sort((a,b)=>a.roll-b.roll);
+  for(const {name} of order){
+    if(tags.length>=count)break;
+    const ceiling=player.tier>=3?2:player.tier;
+    add(name,Math.max(0,ceiling-(tags.length&&rng()<.5?1:0)));
+  }
+  tags.sort((a,b)=>b.tier-a.tier||a.rank-b.rank);
+  return tags;
+}
+function footballTalentRank(tier,salt){
+  if(tier<=0)return 2000000000+(salt%800000000);
+  if(tier===1)return 20000000+(salt%400000000);
+  if(tier===2)return 200000+(salt%4000000);
+  if(tier===3)return 2000+(salt%60000);
+  return 1+(salt%700);
+}
+const FOOTBALL_NOW=2026*12+11;
+function footballRealAge(player){
+  const birthMonth=player.y*12+Math.max(0,(player.m||1)-1);
+  const today=Math.max(0,FOOTBALL_NOW-birthMonth);
+  if(!player.deathY)return Math.min(121*12,today);
+  const deathMonth=player.deathY*12+Math.max(0,(player.deathM||1)-1);
+  return Math.max(0,Math.min(121*12,today,Math.max(1,deathMonth-birthMonth)));
+}
+function playerIdentity(player){
+  const month=Math.max(0,(player.m||1)-1);
+  const birthMonth=player.y*12+month;
+  const deathMonth=player.deathY?player.deathY*12+Math.max(0,(player.deathM||1)-1):null;
+  const life=deathMonth?Math.max(1,deathMonth-birthMonth):null;
+  const maxAge=footballRealAge(player);
+  const role=FOOTBALL_POS[player.pos]||FOOTBALL_POS[0];
+  return {
+    id:player.id,name:player.name,birth:player.y,month,birthMonth,maxAge,life,
+    region:BIRTH_GROUPS[player.group]||'欧洲',place:player.iso||'其他',female:player.female,
+    profile:player.iso==='CN'||player.iso==='TW'||player.iso==='HK'||player.iso==='MO'?'chinaModern':player.iso==='JP'?'japan':player.iso==='KR'||player.iso==='KP'?'korea':FOOTBALL_PROFILE[player.group]||'europe',
+    player,historical:{
+      country:player.iso,title:role,category:'足球运动员',categoryIndex:6,occupation:'SOCCER PLAYER',
+      originalName:player.en,qid:'',birthDetail:player.m||0,birthDay:0,tags:[],
+    },
+  };
+}
+const FIFA_NAMES=['速度','射门','传球','盘带','防守','身体'];
+const FIFA_DELTA=[
+  [2,0,2,2,-2,2],
+  [-10,-22,-4,-14,14,2],
+  [-4,-18,-2,-8,12,8],
+  [0,-4,8,4,2,-2],
+  [6,12,-2,8,-18,2],
+];
+function footballAttributes(player){
+  const rng=randomFor(player.id,0x51f00d);
+  const bands=[[56,8],[66,6],[75,5],[83,4],[90,3]];
+  const [base,spread]=bands[player.tier]||bands[0];
+  const overall=clamp(Math.round(base+(rng()-.5)*2*spread),48,94);
+  const delta=FIFA_DELTA[player.pos]||FIFA_DELTA[0];
+  const attributes=FIFA_NAMES.map((name,i)=>{
+    const score=clamp(Math.round(overall+delta[i]+(rng()-.5)*8),32,99);
+    const rank=rankForScore(score);
+    const attrTier=score>=96?4:score>=88?3:score>=78?2:score>=68?1:0;
+    return {name,score,rank,scoreRank:rank,tier:attrTier};
+  });
+  return {overall,attributes};
+}
+function footballSnapshot(identity,age){
+  const player=identity.player,year=identity.birth+Math.floor((identity.month+age)/12);
+  const played=age>=16*12;
+  const role=played?(FOOTBALL_POS[player.pos]||'足球运动员'):'青训球员';
+  const {overall,attributes}=footballAttributes(player);
+  const tags=footballTags(player);
+  const wish=FOOTBALL_WISHES[Math.floor(randomFor(player.id,0x3a11c5^Math.imul(age,0x9e3779b9))()*FOOTBALL_WISHES.length)];
+  const origin=originOf(identity);
+  const missingNation=!player.iso||origin[1]==='史前时期';
+  const nation=missingNation?(player.iso?origin[0]:'国籍未记载'):origin[0];
+  const era=missingNation?(year>=1945?'现代':'近代'):(origin[1]||(year>=1945?'现代':'近代'));
+  return {
+    ...identity,nation,era,
+    year,age,remaining:identity.life===null?null:identity.life-age,role,wish,wishKind:'famous',wishId:0,
+    attributes,tags,x:TIER_X[player.tier]||TIER_X[1],score:overall,tier:player.tier,art:year>=1950?'modern':identity.profile,
+  };
+}
+function footballPool(tier,groups,filter){
+  let pool=footballTiers[tier]||[];
+  if(groups)pool=groups.flatMap(group=>footballGroupTiers[tier]?.[group]||[]);
+  if(filter?.countries)pool=filter.countries.flatMap(code=>footballCountryTiers.get(code)?.[tier]||[]);
+  if(filter?.female!==undefined)pool=pool.filter(player=>player.female===filter.female);
+  if(filter&&(filter.from!=null||filter.to!=null)){
+    const dated=pool.filter(player=>(filter.from==null||player.y>=filter.from)&&(filter.to==null||player.y<filter.to));
+    if(dated.length||!pool.length)return dated;
+    const target=filter.to??filter.from??1900;
+    return pool.slice().sort((a,b)=>Math.abs(a.y-target)-Math.abs(b.y-target)).slice(0,60);
+  }
+  return pool;
+}
+function footballAgeFits(player,filter){
+  if(!filter?.age)return true;
+  const age=footballRealAge(player);
+  return age>=filter.age[0]&&age<=filter.age[1];
+}
+function drawFootball(tier,groups,filter){
+  for(let step=tier;step>=0;step--){
+    const pool=footballPool(step,groups,filter).filter(player=>footballAgeFits(player,filter));
+    if(!pool.length)continue;
+    for(let n=0;n<40;n++){
+      const player=pool[Math.floor(Math.random()*pool.length)];
+      const person=snapshot(playerIdentity(player),footballRealAge(player));
+      if(filter?.test&&!filter.test(person))continue;
+      return person;
+    }
+    const player=pool[Math.floor(Math.random()*pool.length)];
+    return snapshot(playerIdentity(player),footballRealAge(player));
+  }
+  const any=(footballTiers.flat().find(player=>footballAgeFits(player,filter)))||footballTiers.flat().find(Boolean);
+  return snapshot(playerIdentity(any),footballRealAge(any));
+}
+function indexFootballPlayers(){
+  if(!FOOTBALL_ROWS.length)return;
+  const ranked=FOOTBALL_ROWS.map((row,index)=>({
+    id:index+1,name:row[0],en:row[1],y:row[2],m:row[3],deathY:row[4],deathM:0,iso:row[5],pos:row[6],links:row[7],female:!!row[8],group:row[9]??5,fameIndex:index+1,
+  }));
+  ranked.sort((a,b)=>a.fameIndex-b.fameIndex);
+  const n=ranked.length;
+  const ur=Math.min(n,70);
+  const ssr=Math.min(Math.max(0,n-ur),500);
+  const sr=Math.min(Math.max(0,n-ur-ssr),5000);
+  const rare=Math.min(Math.max(0,n-ur-ssr-sr),Math.max(1,Math.round(n*500/1611)));
+  const cuts=[ur,ur+ssr,ur+ssr+sr,ur+ssr+sr+rare,n];
+  footballTiers=[[],[],[],[],[]];
+  footballGroupTiers=Array.from({length:5},()=>Array.from({length:BIRTH_GROUPS.length},()=>[]));
+  footballCountryTiers=new Map();
+  footballById=new Map();
+  ranked.forEach((player,index)=>{
+    const tier=index<cuts[0]?4:index<cuts[1]?3:index<cuts[2]?2:index<cuts[3]?1:0;
+    player.tier=tier;
+    footballById.set(player.id,player);
+    footballTiers[tier].push(player);
+    footballGroupTiers[tier][player.group]?.push(player);
+    if(player.iso){
+      if(!footballCountryTiers.has(player.iso))footballCountryTiers.set(player.iso,[[],[],[],[],[]]);
+      footballCountryTiers.get(player.iso)[tier].push(player);
+    }
+  });
+  footballIds=ranked.map(player=>player.id);
+}
+indexFootballPlayers();
 function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false){
+  if(footballIds.length){
+    const tier=rollCardTier(weights.some(weight=>weight>0)?weights:[1,0,0,0,0]);
+    return {person:drawFootball(tier,groups),queue:state.queue.slice()};
+  }
   if(!weights.some(w=>w>0))weights=[1,0,0,0,0];
   const tier=rollCardTier(weights);
   const minimum=requiredDrama(state);
@@ -3740,7 +4022,7 @@ function advanceDrama(state,person,queue){
   return {left,targets,queue};
 }
 
-const STORE='human-archive-pixel-2';
+const STORE='football-archive-1';
 let storageIssue=false;
 function validKey(key){
   if(typeof key!=='string'||!/^\d{1,12}:\d{1,4}$/.test(key))return false;
@@ -3765,7 +4047,14 @@ function readUrPity(value,keys,gifted){
   const gifts=new Set(gifted);
   return keys.some(key=>!gifts.has(key)&&loadPerson(key).tier===4)?-1:0;
 }
-const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
+function readUrGuarantee(value,keys,gifted){
+  if(Number.isInteger(value)&&value>=0&&value<UR_GUARANTEE)return value;
+  const gifts=new Set(gifted);
+  const hadUR=keys.some(key=>!gifts.has(key)&&loadPerson(key).tier===4);
+  return hadUR?0:Math.min(UR_GUARANTEE-1,keys.length);
+}
+const UR_GUARANTEE=80;
+const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,urGuarantee:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
 function normalizeSave(raw){
   const keys=Array.isArray(raw.keys)?[...new Set(raw.keys.filter(validKey))]:[];
   const present=new Set(keys);
@@ -3789,6 +4078,7 @@ function normalizeSave(raw){
   const nameOverrides=Object.fromEntries(Object.entries(raw.nameOverrides??{}).filter(([key,name])=>present.has(key)&&typeof name==='string').map(([key,name])=>[key,name.slice(0,20)]));
   const gifted=Array.isArray(raw.gifted)?raw.gifted.filter(key=>present.has(key)):[];
   const urPity=readUrPity(raw.urPity,keys,gifted);
+  const urGuarantee=readUrGuarantee(raw.urGuarantee,keys,gifted);
   // a pre-drawn pack keeps all of its cards, so neither a reload nor a detour can redraw it
   const readPending=p=>validPack(p?.cards)?{cards:p.cards.slice(0,1),queue:validDramaQueue(p.queue),name:typeof p.name==='string'?p.name.slice(0,20):undefined,wishId:p.wishId,pack:validPackKey(p.pack)?p.pack:'base:1',
     rest:Array.isArray(p.rest)&&p.rest.length<10&&p.rest.every(c=>c&&validPack([c.key])&&Number.isInteger(c.tier))?p.rest.map(c=>({key:c.key,wishId:c.wishId,queue:validDramaQueue(c.queue),tier:c.tier===4?loadPerson(c.key).tier:c.tier})):undefined}:null;
@@ -3804,7 +4094,7 @@ function normalizeSave(raw){
       pending=null;
     }
   }
-  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity};
+  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity,urGuarantee};
 }
 const saveStorage=createSaveStorage(STORE,normalizeSave,freshSave);
 let save=saveStorage.load();
@@ -3912,9 +4202,9 @@ const I18N_PATS=[
   ['bornBC',/^公元前([\d,]+)年出生$/],['bornMBC',/^公元前([\d,]+)年([\d,]+)月出生$/],['bornM',/^公元([\d,]+)年([\d,]+)月出生$/],['topOf',/^全人类排名前([\d,]+)分之一$/],['born',/^(?:公元)?([\d,]+)年出生$/],['yearBC',/^公元前([\d,]+)年$/],['year',/^([\d,]+)年$/],
   ['ageY',/^([\d,]+)岁$/],['ageYM',/^([\d,]+)岁([\d,]+)个月$/],['ageM',/^([\d,]+)个月$/],['yearsMonths',/^岁([\d,]+)个月$/],
   ['collected',/^已收录 ([\d,]+) 张卡 · ([\d,]+) 张已收藏$/],['rankAria',/^(\w+) ([\d,]+)，查看卡片排名$/],
-  ['attrAria',/^(.+)，([\d,]+) 分(?:，(\w+)级)?，超越了 ([\d.]+)% 的人类，查看排名$/],
+  ['attrAria',/^(.+)，([\d,]+) 分(?:，(\w+)级)?，超越了 ([\d.]+)% 的(?:人类|球员)，查看排名$/],
   ['giftQuota',/^今日已领取 (\d+) \/ (\d+) 份礼物$/],
-  ['shelfReset',/^货架重置$/],['goldLv',/^([\d,]+)级可免费领取$/],
+  ['urPity',/^80 抽内必出 UR，当前 ([\d,]+)\/80$/],['urPityNow',/^下一抽必出 UR$/],
   ['g_open',/^开启 ([\d,]+) 包$/],['g_cards',/^拥有 ([\d,]+) 张卡$/],['g_level',/^升到 ([\d,]+) 级$/],['g_tier',/^拥有 ([\d,]+) 张 (R|SR|SSR|UR)$/],['g_rainbow',/^集齐 ([\d,]+) 种稀有度$/],
   ['g_places',/^收集 ([\d,]+) 个地区的人$/],['g_home',/^同一个地区收集 ([\d,]+) 人$/],['g_eras',/^五个时代各收集 ([\d,]+) 人$/],['g_old',/^收集 ([\d,]+) 个公元前 5000 年以前出生的人$/],
   ['g_now',/^收集 ([\d,]+) 个 1950 年以后出生的人$/],['g_roles',/^收集 ([\d,]+) 种职业$/],['g_elders',/^收集 ([\d,]+) 位活过 80 岁的人$/],['g_century',/^收集 ([\d,]+) 位活过 100 岁的人$/],
@@ -3985,10 +4275,10 @@ async function setLang(code,save=true){
   domI18n.restore(document.body);
   LANG=code;document.documentElement.lang=code;
   const heading=byId('gameTitle');
-  domI18n.text(heading.firstElementChild,tr('1000亿'));
-  heading.lastChild.nodeValue=tr('分之一');
-  domI18n.text(byId('gameTagline'),tr('从地球历史上的所有人类中抽一个！'));
-  document.title=tr('1000亿分之一');
+  domI18n.text(heading.firstElementChild,tr('球员'));
+  heading.lastChild.nodeValue=tr('抽卡');
+  domI18n.text(byId('gameTagline'),tr('从有公开记录的足球运动员里抽一个！'));
+  document.title=tr('球员抽卡');
   if(save)try{localStorage.setItem(LANG_KEY,code);}catch{}
   domI18n.translate(document.body);
   document.dispatchEvent(new Event('langchange'));
@@ -4369,10 +4659,12 @@ document.addEventListener('langchange',paintBinderFilters);
 function paintBinderSort(){
   const selection=binderSortSelect.value||'0';
   const [label,hint,...options]=I18N[LANG].ui.binderSort;
+  const fifa=LANG==='zh'||LANG==='zh-Hant'?['速度','射门','传球','盘带','防守','身体']:['Pace','Shooting','Passing','Dribbling','Defending','Physical'];
+  const names=footballIds.length?[options[0],...fifa,options[options.length-1]]:options;
   domI18n.attribute(binderSortSelect,'aria-label',label);
   domI18n.attribute(binderSortSelect,"title",hint);
   // The option nodes are already localized; they are not part of the shared translation dictionary.
-  binderSortSelect.replaceChildren(...options.map((name,i)=>new Option(name,String(i))));
+  binderSortSelect.replaceChildren(...names.map((name,i)=>new Option(name,String(i))));
   binderSortSelect.value=selection;
 }
 document.addEventListener('langchange',paintBinderSort);
@@ -4425,7 +4717,7 @@ function updateSound(){
 }
 let freshTimer=0;
 function counters(){
-  const count=`已开启 <strong>${number(save.draws)}</strong> 包`;
+  const count=`已开启 <strong>${number(save.draws)}</strong> 包 · UR 保底 ${save.urGuarantee??0}/80`;
   const message=storageIssue==='read'?'存档读取失败，原始数据已保留':storageIssue?'当前浏览器未能保存进度':saveStorage.recovered?'已从备份恢复存档':'';
   const suffix=message?' · '+message:'';
   domI18n.html(byId('homeCount'),count+suffix);
@@ -4482,7 +4774,7 @@ function radarMarkup(attributes){
   const buttons=axesAttributes.map(({name,score,rank,tier},i)=>{
     const [x,y]=RADAR_LABELS[i];
     const rarity=RARITIES[tier].key,level=tier?`，${rarity}级`:'';
-    return `<button type="button" class="radar-label ${rarity}" data-attribute="${RADAR_ATTRIBUTE_ORDER[i]}" style="--label-x:${x}%;--label-y:${y}%" aria-label="${name}，${score} 分${level}，超越了 ${exceededPercent(rank)}% 的人类，查看排名"><span>${name}</span><span class="radar-readout"><b>${score}</b>${badge(tier)}</span></button>`;
+    return `<button type="button" class="radar-label ${rarity}" data-attribute="${RADAR_ATTRIBUTE_ORDER[i]}" style="--label-x:${x}%;--label-y:${y}%" aria-label="${name}，${score} 分${level}，超越了 ${exceededPercent(rank)}% 的${footballIds.length?'球员':'人类'}，查看排名"><span>${name}</span><span class="radar-readout"><b>${score}</b>${badge(tier)}</span></button>`;
   }).join('');
   return `<div class="attributes"><div class="radar" role="group" aria-label="六项属性雷达图"><svg viewBox="0 0 240 160" aria-hidden="true">${grids}${axes}<polygon class="radar-shape" points="${vertices.map(vertex=>vertex.join(',')).join(' ')}"/>${dots}</svg>${buttons}</div></div>`;
 }
@@ -4530,7 +4822,7 @@ function nameOf(p){
     if(family)return family+given;
   }
   if(LANG==='ja'&&p.historical&&/^(CN|JP|KR|KP|TW|HK|MO)$/.test(p.historical.country))return toHant(p.name);
-  return !LANG.startsWith('zh')&&p.historical?historicalById.get(p.id)?.[16]??p.name:p.name;
+  return !LANG.startsWith('zh')&&p.historical?historicalById.get(p.id)?.[16]??p.historical.originalName??p.name:p.name;
 }
 function renderPerson(p,source,animate=false,cue=null){
   viewed=p;resultSource=source;
@@ -4665,6 +4957,10 @@ function filterAges(f,identity,many){
   return many?[.3,.5,.7,.9].map(k=>Math.floor(identity.maxAge*k)):[Math.floor(Math.random()*(identity.maxAge+1))];
 }
 function drawFiltered(kind,weights,lv,keepUR){
+  if(footballIds.length){
+    const tier=rollCardTier(weights);
+    return drawFootball(tier,null,kind.filter);
+  }
   const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p),tries=f.test||f.age?9000:60000;
   for(let tier=rollCardTier(weights);tier>=0;tier--){
     if(tier===4){
@@ -4739,9 +5035,16 @@ function urPityWeights(weights,lv){
 function packPityProgress(){
   return {lv:save.level.lv,charge:save.level.charge};
 }
-function advancePackPity(progress,tier){
-  if(tier===4)save.urPity=-1;
-  else if(progress.lv>=LEVEL_REFERENCE&&save.urPity>=0)save.urPity=Math.min(500,save.urPity+1);
+function packCountsUrPity(key){
+  const kind=packKind(key);
+  return !!(kind.weights?.[4]>0||kind.famous?.urChance>0);
+}
+function advancePackPity(progress,tier,counts=true){
+  if(tier===4){save.urPity=-1;save.urGuarantee=0;}
+  else{
+    if(progress.lv>=LEVEL_REFERENCE&&save.urPity>=0)save.urPity=Math.min(500,save.urPity+1);
+    if(counts)save.urGuarantee=Math.min(UR_GUARANTEE-1,(save.urGuarantee??0)+1);
+  }
   const charge=progress.charge+LEVEL_CHARGE[tier];
   progress.lv+=Math.floor(charge/LEVEL_CELLS);
   progress.charge=charge%LEVEL_CELLS;
@@ -4754,10 +5057,17 @@ function pityAfterPack(people){
     if(save.draws>=2)p.boost=Math.min(cap,(p.boost??0)+step);
   }
 }
+function urGuaranteeDue(kind){
+  return (save.urGuarantee??0)>=UR_GUARANTEE-1&&((kind.weights?.[4]>0)||kind.famous?.urChance>0);
+}
 function drawFromPack(key,state=save.drama,lv=save.level.lv){
   const kind=packKind(key);
+  if(footballIds.length&&kind.famous){
+    const odds=kind.famous,tier=urGuaranteeDue(kind)?4:Math.random()<odds.urChance?4:odds.regularTiers[Math.floor(Math.random()*odds.regularTiers.length)];
+    return {person:drawFootball(tier,kind.groups),queue:state.queue.slice()};
+  }
   if(kind.famous)return {person:drawFamousPack(kind),queue:state.queue.slice()};
-  const baseWeights=pityWeights(kind.weights),weights=urPityWeights(baseWeights,lv);
+  const rolled=pityWeights(kind.weights),baseWeights=urGuaranteeDue(kind)?[0,0,0,0,1]:rolled,weights=urPityWeights(baseWeights,lv);
   const keepUR=weights!==baseWeights;
   if(kind.filter)return {person:availableWish(drawFiltered(kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
@@ -4767,7 +5077,7 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
   const got=drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR);
   // Keep the prehistoric look-alikes as occasional SSR cards.
   const lookAlikeChance=weights[3]>0?.05*Math.min(1,weights[4]/weights[3]):0;
-  if(got.person.tier===3&&Math.random()<lookAlikeChance){
+  if(!footballIds.length&&got.person.tier===3&&Math.random()<lookAlikeChance){
     const choices=[];
     for(const id of [1635859085,4469487301]){
       for(let n=0;n<8;n++){
@@ -4792,17 +5102,17 @@ function collectCard(who,queue){
 // Every card of a multi-card pack is decided before tearing, so the tear can glow with the pack's best card.
 function drawPackRest(first,queue,packKey){
   const total=packCards(packKey);if(total<=1)return [];
-  const keep={keys:save.keys,wishHistory:save.wishHistory.slice(),cardWishes:{...save.cardWishes},drama:JSON.parse(JSON.stringify(save.drama)),urPity:save.urPity};
+  const keep={keys:save.keys,wishHistory:save.wishHistory.slice(),cardWishes:{...save.cardWishes},drama:JSON.parse(JSON.stringify(save.drama)),urPity:save.urPity,urGuarantee:save.urGuarantee??0};
   const rest=[],progress=packPityProgress();
   save.keys=keep.keys.slice();
   try{
     collectCard(first,queue);
-    advancePackPity(progress,first.tier);
+    advancePackPity(progress,first.tier,packCountsUrPity(packKey));
     for(let n=1;n<total;n++){
       const next=drawFromPack(packKey,save.drama,progress.lv);
       const who=availableWish(next.person,new Set(save.wishHistory));
       collectCard(who,next.queue);
-      advancePackPity(progress,who.tier);
+      advancePackPity(progress,who.tier,packCountsUrPity(packKey));
       rest.push({key:personKey(who),wishId:who.wishId,queue:next.queue,tier:who.tier});
     }
   }finally{Object.assign(save,keep);}
@@ -5148,7 +5458,7 @@ function collectPendingPack(batch=false){
   const pityProgress=packPityProgress(),rest=save.pending?.rest;
   const collect=(who,queue)=>{
     collectCard(who,queue);
-    advancePackPity(pityProgress,who.tier);
+    advancePackPity(pityProgress,who.tier,packCountsUrPity(packKey));
   };
   if(save.pending?.name&&packKey.split(':')[0]==='past'){(save.pastLives??={})[personKey(person)]=save.pending.name;pastName='';}
   if(save.pending?.name&&packKey.split(':')[0]==='namesake'){
@@ -5361,9 +5671,9 @@ function openDialog(title,html,back=null){
   }
   dialog.scrollTop=0;
 }
-function rankPanel(tier,value,place){
+function rankPanel(tier,value,place,heading){
   const rarity=RARITIES[tier];
-  const head=tier?`<div class="rank-head">${badge(tier)}<span>全人类排名${rarity.rank}</span></div>`:'';
+  const head=tier?`<div class="rank-head">${badge(tier)}<span>${heading||('全人类排名'+rarity.rank)}</span></div>`:'';
   return `<div class="rank-panel ${rarity.key}">${head}<strong>${value}</strong><small>${place}</small></div>`;
 }
 function placementDetails(title,tier,value,placement){
@@ -5371,10 +5681,18 @@ function placementDetails(title,tier,value,placement){
 }
 function cardScoreDetails(person){
   if(!person)return;
+  if(footballIds.length&&person.player){
+    openDialog('卡片排名',rankPanel(person.tier,`总评 ${person.score}`,`第 ${number(person.player.fameIndex)} 名 / ${number(footballIds.length)} 名球员`,'按公开记载排序'));
+    return;
+  }
   placementDetails('卡片排名',person.tier,`${person.score} 分`,scorePlacement(person.score));
 }
 function lifeDetails(person){
   if(!person)return;
+  if(footballIds.length){
+    openDialog('寿命',person.life===null?'<p>仍在世，没有记入去世日期。</p>':`<p>${formatAge(person.life).replace(/<\/?strong>/g,'')}</p>`);
+    return;
+  }
   if(person.life===null){
     openDialog('寿命排名','<p>暂无排名</p>');
     return;
@@ -5388,6 +5706,11 @@ function rules(){
 function attributeDetails(index){
   const item=viewed?.attributes[index];
   if(!item)return;
+  if(footballIds.length){
+    const n=footballIds.length,place=Math.max(1,Math.min(n,Math.round(n*(1-item.score/100))));
+    openDialog(item.name,rankPanel(item.tier,`${item.score}`,`第 ${number(place)} 名 / ${number(n)} 名球员`,'这项能力在收录球员中的位置')+`<p>六项能力按 FIFA 的分法：速度、射门、传球、盘带、防守、身体。同一名球员每次相同。</p>`);
+    return;
+  }
   const rarity=RARITIES[item.tier];
   const percentile=exceededPercent(item.rank);
   openDialog(item.name,rankPanel(item.tier,`${item.score} 分`,`第 ${number(item.rank)} 名 / ${number(TOTAL)} 人`)+`<p>超越了 ${percentile}% 的人类。</p>`);
@@ -5396,7 +5719,8 @@ function abilityDetails(i,back=null){
   const tag=viewed?.tags.find(item=>item.i===i);
   if(!tag)return;
   const ability=ABILITIES[i],rarity=RARITIES[tag.tier];
-  openDialog(ability.name,rankPanel(tag.tier,`第 ${number(tag.rank)} 名`,`${number(TOTAL)} 人`)+`${tag.early?`<p><b>生得太早</b>　${ability.name}要到 ${ability.since} 年前后才出现。</p>`:''}<p>${ability.description}</p>${ability.examples?`<p><b>可体现于</b>　${ability.examples}</p>`:''}`,back);
+  const scale=footballIds.length?`${number(footballIds.length)} 名球员`:`${number(TOTAL)} 人`;
+  openDialog(ability.name,rankPanel(tag.tier,`第 ${number(footballIds.length?Math.max(1,Math.round(footballIds.length*tag.rank/TOTAL)):tag.rank)} 名`,scale)+`${tag.early?`<p><b>生得太早</b>　${ability.name}要到 ${ability.since} 年前后才出现。</p>`:''}<p>${ability.description}</p>${ability.examples?`<p><b>可体现于</b>　${ability.examples}</p>`:''}`,back);
 }
 const cardStack=byId('cardStack');
 let cardBackArtStarted=false;
@@ -6391,9 +6715,10 @@ levelDialog.addEventListener('click',event=>{
   sfx('nav');levelDialogFrom=levelDialogTo=null;levelDialog.classList.remove('in');levelDialog.hidden=true;blockForLevel(false);
 });
 function showOdds(){
-  const weights=levelWeights(save.level.lv);
+  const weights=levelWeights(save.level.lv),pity=save.urGuarantee??0;
+  const pityLine=pity>=UR_GUARANTEE-1?'下一抽必出 UR':`80 抽内必出 UR，当前 ${pity}/80`;
   sfx('nav');
-  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div><p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
+  openDialog('抽卡几率',`<p class="odds-sub">${pityLine}</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div><p class="odds-note">基础包：N 46%，R 32%，SR 14%，SSR 7%，UR 1%。连续 80 张没有 UR 时，下一张必是 UR。黄金包不计入保底。</p>`);
 }
 byId('levelInfo').addEventListener('click',showOdds);
 renderLevel();
